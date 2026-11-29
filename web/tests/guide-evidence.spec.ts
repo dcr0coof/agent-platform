@@ -76,6 +76,9 @@ test("no hit and invalid guide results never invent citations", async ({ page })
   const session = await (await page.request.get(`/api/sessions/${id}`)).json();
   const valid = { source: "guide.md", sha256: "b".repeat(64), notice: "静态资料", matches: [], more_matches: false };
   const invalid = ["工具错误：<b>读取失败</b>", "null", JSON.stringify({ ...valid, sha256: "bad" }), JSON.stringify({ ...valid, matches: [{ start_line: 0, end_line: 2, text: "invalid lines" }] }), JSON.stringify({ ...valid, matches: [{ start_line: 3, end_line: 2, text: "reversed" }] })];
+  for (const ranges of [[[3, 4], [3, 4]], [[3, 6], [5, 8]], [[8, 9], [3, 4]]]) {
+    invalid.push(JSON.stringify({ ...valid, matches: ranges.map(([start_line, end_line]) => ({ start_line, end_line, text: "untrusted citation" })) }));
+  }
   session.messages = [
     { role: "user", content: "无答案及异常" },
     { role: "assistant", content: "", tool_calls: [JSON.stringify(valid), ...invalid].map((_, i) => ({ id: `g${i}`, type: "function", function: { name: "search_travel_guide", arguments: "{}" } })) },

@@ -10,6 +10,8 @@ export function parseGuideEvidence(raw: string): Evidence | null {
       value.matches.some((p: Passage) => !p || !Number.isSafeInteger(p.start_line) ||
         !Number.isSafeInteger(p.end_line) || p.start_line < 1 || p.end_line < p.start_line ||
         typeof p.text !== "string" || !p.text.trim())) return null;
+    if (value.matches.some((p: Passage, i: number) =>
+      i > 0 && p.start_line <= value.matches[i - 1].end_line)) return null;
     return value;
   } catch { return null; }
 }
