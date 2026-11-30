@@ -52,3 +52,28 @@ test("missing names require both dates and reset on a new trip", async ({ page }
   await page.getByRole("button", {name:"开启一段出行"}).click();
   await expect(missing).toContainText("出发地、目的地、开始和结束日期、出行人数、预算金额、预算范围");
 });
+
+test("budget share uses saved values and scope only", async ({ page }) => {
+  await page.goto("/");
+  const share = page.locator(".saved-budget");
+  await expect(share).toContainText("人均预算待计算");
+  await page.getByLabel("出行人数", {exact:true}).fill("3");
+  await page.getByLabel("总预算（元）", {exact:true}).fill("1000");
+  await expect(share).toContainText("人均预算待计算");
+  await page.getByRole("button",{name:"保存出行约束"}).click();
+  await expect(share).toContainText("¥333.33 / 人（预算范围待确认）");
+  await page.getByLabel("出行人数", {exact:true}).fill("2");
+  await page.getByRole("combobox",{name:/预算包含什么/}).selectOption("local");
+  await page.route("**/api/sessions/*", route => route.request().method()==="PUT"
+    ? route.fulfill({status:503,json:{error:"保存失败"}}) : route.continue());
+  await page.getByRole("button",{name:"保存出行约束"}).click();
+  await expect(page.getByRole("alert")).toContainText("保存失败");
+  await expect(share).toContainText("¥333.33 / 人（预算范围待确认）");
+  await page.unroute("**/api/sessions/*");
+  await page.getByRole("button",{name:"保存出行约束"}).click();
+  await expect(share).toContainText("¥500.00 / 人（仅当地活动，不含交通住宿）");
+  await page.reload();
+  await expect(share).toContainText("不是报价或可行性结论");
+  await page.getByRole("button",{name:"开启一段出行"}).click();
+  await expect(share).toContainText("人均预算待计算");
+});
