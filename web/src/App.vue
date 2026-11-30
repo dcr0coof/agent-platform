@@ -91,6 +91,14 @@ const missingConstraints = computed(() => {
   ].filter(([, value]) => !value).map(([label]) => label as string);
 });
 const completeCount = computed(() => 6 - missingConstraints.value.length);
+const budgetShare = computed(() => {
+  const saved = current.value?.constraints;
+  if (!saved || saved.budget <= 0 || saved.travelers <= 0)
+    return "人均预算待计算：请先保存总预算和出行人数。";
+  const amount = (saved.budget / saved.travelers).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const scope = saved.budget_scope === "all" ? "含交通住宿" : saved.budget_scope === "local" ? "仅当地活动，不含交通住宿" : "预算范围待确认";
+  return `已保存预算均摊：约 ¥${amount} / 人（${scope}）。仅为总额除以人数，不是报价或可行性结论。`;
+});
 const dateLabel = computed(() =>
   form.value.start_date
     ? `${form.value.start_date.slice(5)}${form.value.end_date ? " — " + form.value.end_date.slice(5) : ""}`
@@ -646,6 +654,7 @@ onBeforeUnmount(() => {
         <div class="completion">
           <span>已确认 {{ completeCount }} / 6 项（仅计已保存条件）</span>
           <p class="saved-missing" role="status">{{ missingConstraints.length ? `已保存条件待补充：${missingConstraints.join("、")}` : "六项条件均已保存；仍需核对行程、预算和天气可行性。" }}</p>
+          <p class="saved-budget" role="status">{{ budgetShare }}</p>
           <p v-if="dirty" class="notice" role="status">表单有未保存修改，确认计数将在保存成功后更新。</p>
           <div class="segments">
             <i
