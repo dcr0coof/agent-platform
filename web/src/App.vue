@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { savedBudgetShare } from "./budget-share";
 import { tripRecord } from "./export-record";
 import { tripCalendar } from "./export-calendar";
 import GuideEvidence from "./GuideEvidence.vue";
@@ -91,14 +92,7 @@ const missingConstraints = computed(() => {
   ].filter(([, value]) => !value).map(([label]) => label as string);
 });
 const completeCount = computed(() => 6 - missingConstraints.value.length);
-const budgetShare = computed(() => {
-  const saved = current.value?.constraints;
-  if (!saved || saved.budget <= 0 || saved.travelers <= 0)
-    return "人均预算待计算：请先保存总预算和出行人数。";
-  const amount = (saved.budget / saved.travelers).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const scope = saved.budget_scope === "all" ? "含交通住宿" : saved.budget_scope === "local" ? "仅当地活动，不含交通住宿" : "预算范围待确认";
-  return `已保存预算均摊：约 ¥${amount} / 人（${scope}）。仅为总额除以人数，不是报价或可行性结论。`;
-});
+const budgetShare = computed(() => savedBudgetShare(current.value?.constraints));
 const dateLabel = computed(() =>
   form.value.start_date
     ? `${form.value.start_date.slice(5)}${form.value.end_date ? " — " + form.value.end_date.slice(5) : ""}`
