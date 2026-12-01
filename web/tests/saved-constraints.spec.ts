@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 
 test("confirmed count follows persisted constraints across edits and failed saves", async ({ page }) => {
@@ -76,4 +77,28 @@ test("budget share uses saved values and scope only", async ({ page }) => {
   await expect(share).toContainText("不是报价或可行性结论");
   await page.getByRole("button",{name:"开启一段出行"}).click();
   await expect(share).toContainText("人均预算待计算");
+});
+
+test("download keeps saved budget share and excludes unsaved edits", async ({ page }) => {
+  await page.goto("/");
+  const exported = async () => {
+    const pending = page.waitForEvent("download");
+    await page.getByRole("button",{name:"导出出行记录",exact:true}).click();
+    const file = await pending;
+    return readFile((await file.path())!, "utf8");
+  };
+  expect(await exported()).toContain("人均预算待计算");
+  await page.getByLabel("出行人数",{exact:true}).fill("3");
+  await page.getByLabel("总预算（元）",{exact:true}).fill("1000");
+  await page.getByRole("combobox",{name:/预算包含什么/}).selectOption("all");
+  await page.getByRole("button",{name:"保存出行约束"}).click();
+  const share = page.locator(".saved-budget");
+  await expect(share).toContainText("¥333.33 / 人（含交通住宿）");
+  const savedText = await share.textContent();
+  expect(await exported()).toContain(savedText!);
+  await page.getByLabel("总预算（元）",{exact:true}).fill("9000");
+  const draftExport = await exported();
+  expect(draftExport).toContain(savedText!);
+  expect(draftExport).toContain("总预算（人民币元）：1000");
+  expect(draftExport).not.toContain("9000");
 });
