@@ -141,7 +141,7 @@ async function loadSession(id: string, checkDirty = true) {
   if (
     checkDirty &&
     dirty.value &&
-    !window.confirm("出行约束尚未保存，确定切换会话吗？")
+    !window.confirm("出行约束尚未保存，确定重新载入或切换会话吗？")
   )
     return;
   const ticket = ++selection;
@@ -460,7 +460,7 @@ onBeforeUnmount(() => {
       <div v-if="error" class="alert" role="alert">
         {{ error
         }}<button
-          @click="current ? loadSession(current.id, false) : reloadPage()"
+          @click="current ? loadSession(current.id) : reloadPage()"
         >
           刷新
         </button>
