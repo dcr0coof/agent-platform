@@ -102,3 +102,23 @@ test("download keeps saved budget share and excludes unsaved edits", async ({ pa
   expect(draftExport).toContain("总预算（人民币元）：1000");
   expect(draftExport).not.toContain("9000");
 });
+test("date summary preserves years and both partial endpoints", async ({ page }) => {
+  await page.goto("/");
+  const summary = page.locator(".trip-facts");
+  await expect(summary).toContainText("日期待定");
+  await page.getByLabel("结束日期",{exact:true}).fill("2028-01-02");
+  await expect(summary).toContainText("开始日期待定 — 2028-01-02");
+  await page.getByLabel("开始日期",{exact:true}).fill("2027-12-31");
+  await expect(summary).toContainText("2027-12-31 — 2028-01-02");
+  await page.getByRole("button",{name:"保存出行约束"}).click();
+  await expect(page.locator(".saved-note")).toContainText("已保存到本机");
+  await page.reload();
+  await expect(summary).toContainText("2027-12-31 — 2028-01-02");
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({width:1440,height:1000});
+  await page.getByLabel("结束日期",{exact:true}).fill("");
+  await expect(summary).toContainText("2027-12-31 — 结束日期待定");
+  await page.getByLabel("开始日期",{exact:true}).fill("");
+  await expect(summary).toContainText("日期待定");
+});
