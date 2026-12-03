@@ -93,11 +93,11 @@ const missingConstraints = computed(() => {
 });
 const completeCount = computed(() => 6 - missingConstraints.value.length);
 const budgetShare = computed(() => savedBudgetShare(current.value?.constraints));
-const dateLabel = computed(() =>
-  form.value.start_date
-    ? `${form.value.start_date.slice(5)}${form.value.end_date ? " — " + form.value.end_date.slice(5) : ""}`
-    : "日期待定",
-);
+const dateLabel = computed(() => {
+  const { start_date, end_date } = form.value;
+  if (!start_date && !end_date) return "日期待定";
+  return (start_date || "开始日期待定") + " — " + (end_date || "结束日期待定");
+});
 const statusName: Record<string, string> = {
   running: "正在处理",
   completed: "已完成",
