@@ -1,0 +1,38 @@
+import { test, expect } from "@playwright/test";
+
+test("filter saved trips without changing the active draft", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("出行名称", {exact:true}).fill("Weekend");
+  await page.getByLabel("目的地", {exact:true}).fill("杭州");
+  await page.getByRole("button", {name:"保存出行约束"}).click();
+  await expect(page.locator("h1")).toHaveText("Weekend");
+  await page.getByRole("button", {name:"开启一段出行"}).click();
+  await page.getByLabel("出行名称", {exact:true}).fill("南京之旅");
+  await page.getByRole("button", {name:"保存出行约束"}).click();
+  await expect(page.locator("h1")).toHaveText("南京之旅");
+  await page.getByLabel("出行消息").fill("还未发送的安排");
+  const search = page.getByRole("searchbox", {name:"筛选出行会话"});
+  const trips = page.getByRole("navigation", {name:"出行会话"}).getByRole("button");
+  await search.fill("  WEEKend  ");
+  await expect(trips).toHaveCount(1);
+  await expect(trips.first()).toContainText("Weekend");
+  await expect(page.locator("h1")).toHaveText("南京之旅");
+  await expect(page.getByLabel("出行消息")).toHaveValue("还未发送的安排");
+  await search.fill("杭州");
+  await expect(trips).toHaveCount(1);
+  await search.fill("不存在");
+  await expect(trips).toHaveCount(0);
+  await expect(page.getByText("没有匹配的出行，清空搜索可查看全部。")).toBeVisible();
+  await search.fill("");
+  await expect(trips).toHaveCount(2);
+  await search.fill("杭州");
+  await trips.first().click();
+  await expect(page.locator("h1")).toHaveText("Weekend");
+  await search.fill("南京");
+  await trips.first().click();
+  await expect(page.getByLabel("出行消息")).toHaveValue("还未发送的安排");
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("button",{name:"打开会话列表"}).click();
+  await expect(search).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

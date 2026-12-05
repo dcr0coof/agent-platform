@@ -15,6 +15,13 @@ import {
 } from "./api";
 
 const sessions = ref<Session[]>([]);
+const sessionFilter = ref("");
+const filteredSessions = computed(() => {
+  const query = sessionFilter.value.trim().toLocaleLowerCase();
+  return sessions.value.filter(s => !query ||
+    s.title.toLocaleLowerCase().includes(query) ||
+    s.constraints.destination.toLocaleLowerCase().includes(query));
+});
 const current = ref<Session | null>(null);
 const form = ref<Constraints>(blankConstraints());
 const title = ref("新的出行");
@@ -411,9 +418,11 @@ onBeforeUnmount(() => {
       <div class="nav-caption">
         我的出行 <span>{{ sessions.length.toString().padStart(2, "0") }}</span>
       </div>
+      <input v-model="sessionFilter" type="search" aria-label="筛选出行会话" placeholder="搜索标题或目的地" style="width:100%; min-width:0; box-sizing:border-box" />
+      <p v-if="sessionFilter.trim() && !filteredSessions.length" role="status">没有匹配的出行，清空搜索可查看全部。</p>
       <nav class="trip-list" aria-label="出行会话">
         <button
-          v-for="s in sessions"
+          v-for="s in filteredSessions"
           :key="s.id"
           :class="['trip-item', { selected: current?.id === s.id }]"
           :disabled="busy"
