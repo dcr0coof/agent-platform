@@ -190,6 +190,7 @@ async function createSession(copyConstraints = false) {
     ++selection;
     closeStream();
     setSession(s);
+    sessionFilter.value = "";
     run.value = null;
     events.value = [];
     retry = null;
