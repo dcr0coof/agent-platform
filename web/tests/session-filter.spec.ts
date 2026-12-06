@@ -1,5 +1,29 @@
 import { test, expect } from "@playwright/test";
 
+test("creating a trip clears search only after success", async ({ page }) => {
+  await page.goto("/");
+  const search = page.getByRole("searchbox", {name:"筛选出行会话"});
+  const trips = page.getByRole("navigation", {name:"出行会话"}).getByRole("button");
+  await page.getByLabel("出行消息").fill("保留原草稿");
+  await search.fill("不匹配");
+  await page.route("**/api/sessions", route => route.request().method() === "POST"
+    ? route.fulfill({status:503,json:{error:"新建失败"}}) : route.continue());
+  await page.getByRole("button", {name:"开启一段出行"}).click();
+  await expect(page.getByRole("alert")).toContainText("新建失败");
+  await expect(search).toHaveValue("不匹配");
+  await expect(page.getByLabel("出行消息")).toHaveValue("保留原草稿");
+  await page.unroute("**/api/sessions");
+  await page.getByRole("button", {name:"开启一段出行"}).click();
+  await expect(search).toHaveValue("");
+  await expect(trips).toHaveCount(2);
+  await expect(page.locator(".trip-item.selected")).toBeVisible();
+  await search.fill("不匹配");
+  await page.getByRole("button", {name:"沿用约束开新对话"}).click();
+  await expect(search).toHaveValue("");
+  await expect(trips).toHaveCount(3);
+  await expect(page.locator(".trip-item.selected")).toContainText("新对话");
+});
+
 test("filter saved trips without changing the active draft", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("出行名称", {exact:true}).fill("Weekend");
