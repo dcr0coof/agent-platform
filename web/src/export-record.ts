@@ -1,4 +1,5 @@
 import { savedBudgetShare } from "./budget-share";
+import { savedTripDays } from "./trip-days";
 import type { Session } from "./api";
 import { parseGuideEvidence, guideFilters, guideCoverage } from "./guide-evidence";
 
@@ -25,6 +26,7 @@ export function tripRecord(
     `总预算（人民币元）：${c.budget || "待确认"}`,
     `预算范围：${c.budget_scope === "all" ? "全部费用，含交通与住宿" : c.budget_scope === "local" ? "仅当地活动，不含交通住宿" : "待确认"}`,
     savedBudgetShare(c),
+    savedTripDays(c),
     `偏好与要求：${c.preferences || "待确认"}`,
     "",
     "=== 已完成对话 ===",
