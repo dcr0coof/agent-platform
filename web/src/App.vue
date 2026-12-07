@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { savedBudgetShare } from "./budget-share";
+import { savedTripDays } from "./trip-days";
 import { tripRecord } from "./export-record";
 import { tripCalendar } from "./export-calendar";
 import GuideEvidence from "./GuideEvidence.vue";
@@ -659,6 +660,7 @@ onBeforeUnmount(() => {
           <span>已确认 {{ completeCount }} / 6 项（仅计已保存条件）</span>
           <p class="saved-missing" role="status">{{ missingConstraints.length ? `已保存条件待补充：${missingConstraints.join("、")}` : "六项条件均已保存；仍需核对行程、预算和天气可行性。" }}</p>
           <p class="saved-budget" role="status">{{ budgetShare }}</p>
+          <p class="saved-days" role="status">{{ savedTripDays(current.constraints) }}</p>
           <p v-if="dirty" class="notice" role="status">表单有未保存修改，确认计数将在保存成功后更新。</p>
           <div class="segments">
             <i
