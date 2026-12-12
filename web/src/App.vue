@@ -17,6 +17,11 @@ import {
 
 const sessions = ref<Session[]>([]);
 const sessionFilter = ref("");
+const sessionSearch = ref<HTMLInputElement | null>(null);
+function clearSessionFilter() {
+  sessionFilter.value = "";
+  sessionSearch.value?.focus();
+}
 const filteredSessions = computed(() => {
   const query = sessionFilter.value.trim().toLocaleLowerCase();
   return sessions.value.filter(s => !query ||
@@ -420,8 +425,12 @@ onBeforeUnmount(() => {
       <div class="nav-caption">
         我的出行 <span>{{ sessions.length.toString().padStart(2, "0") }}</span>
       </div>
-      <input v-model="sessionFilter" type="search" aria-label="筛选出行会话" placeholder="搜索标题或目的地" style="width:100%; min-width:0; box-sizing:border-box" />
-      <p v-if="sessionFilter.trim() && !filteredSessions.length" role="status">没有匹配的出行，清空搜索可查看全部。</p>
+      <input ref="sessionSearch" v-model="sessionFilter" type="search" aria-label="筛选出行会话" aria-describedby="session-filter-status" placeholder="搜索标题或目的地" @keydown.esc.prevent="clearSessionFilter" style="width:100%; min-width:0; box-sizing:border-box" />
+      <button v-if="sessionFilter" type="button" @click="clearSessionFilter">清空会话筛选</button>
+      <p id="session-filter-status" role="status" aria-atomic="true">
+        显示 {{ filteredSessions.length }} / {{ sessions.length }} 个出行。
+        <span v-if="sessionFilter.trim() && !filteredSessions.length">没有匹配的出行，清空搜索可查看全部。</span>
+      </p>
       <nav class="trip-list" aria-label="出行会话">
         <button
           v-for="s in filteredSessions"
