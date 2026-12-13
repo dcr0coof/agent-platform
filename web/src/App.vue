@@ -430,12 +430,14 @@ onBeforeUnmount(() => {
       <p id="session-filter-status" role="status" aria-atomic="true">
         显示 {{ filteredSessions.length }} / {{ sessions.length }} 个出行。
         <span v-if="sessionFilter.trim() && !filteredSessions.length">没有匹配的出行，清空搜索可查看全部。</span>
+        <span v-if="current && !filteredSessions.some(s => s.id === current?.id)">当前出行“{{ current.title }}”被筛选隐藏，清空筛选可显示；当前对话未切换。</span>
       </p>
       <nav class="trip-list" aria-label="出行会话">
         <button
           v-for="s in filteredSessions"
           :key="s.id"
           :class="['trip-item', { selected: current?.id === s.id }]"
+          :aria-current="current?.id === s.id ? 'true' : undefined"
           :disabled="busy"
           @click="loadSession(s.id)"
         >
