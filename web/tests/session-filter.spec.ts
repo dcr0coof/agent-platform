@@ -97,3 +97,29 @@ test("filter counts and keyboard recovery preserve the active draft", async ({pa
   await expect(clear).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("current trip is accessible and hidden selection is explained", async ({page}) => {
+ await page.goto("/");
+ await page.getByLabel("出行名称",{exact:true}).fill("当前杭州行");
+ await page.getByRole("button",{name:"保存出行约束"}).click();
+ const selected = page.locator('.trip-item[aria-current="true"]');
+ await expect(selected).toHaveCount(1);
+ await expect(selected).toContainText("当前杭州行");
+ await page.getByRole("button",{name:"开启一段出行"}).click();
+ await expect(selected).toHaveCount(1);
+ await expect(selected).not.toContainText("当前杭州行");
+ const search = page.getByRole("searchbox",{name:"筛选出行会话"});
+ await search.fill("当前杭州行");
+ await expect(selected).toHaveCount(0);
+ await expect(page.locator("#session-filter-status")).toContainText("当前对话未切换");
+ await page.getByRole("navigation",{name:"出行会话"}).getByRole("button").click();
+ await expect(selected).toContainText("当前杭州行");
+ await expect(page.locator("#session-filter-status")).not.toContainText("被筛选隐藏");
+ await page.reload();
+ await expect(selected).toContainText("当前杭州行");
+ await search.fill("无匹配");
+ await expect(page.locator("#session-filter-status")).toContainText("当前出行“当前杭州行”被筛选隐藏");
+ await page.getByRole("button",{name:"清空会话筛选",exact:true}).click();
+ await expect(selected).toContainText("当前杭州行");
+ await expect(page.locator("#session-filter-status")).not.toContainText("被筛选隐藏");
+});
