@@ -1,0 +1,32 @@
+import { test, expect } from '@playwright/test';
+
+test('restore saved constraints confirms and preserves message draft without writes', async ({page}) => {
+ await page.goto('/');
+ const restore=page.getByRole('button',{name:'恢复已保存约束',exact:true});
+ await expect(restore).toBeDisabled();
+ await page.getByLabel('出行名称',{exact:true}).fill('已保存杭州行');
+ await page.getByLabel('目的地',{exact:true}).fill('杭州');
+ await page.getByLabel('总预算（元）',{exact:true}).fill('1200');
+ await page.getByRole('button',{name:'保存出行约束'}).click();
+ await expect(restore).toBeDisabled();
+ await page.getByLabel('出行名称',{exact:true}).fill('未保存名称');
+ await page.getByLabel('目的地',{exact:true}).fill('南京');
+ await page.getByLabel('总预算（元）',{exact:true}).fill('9000');
+ await page.getByLabel('出行消息').fill('保留这条草稿');
+ page.once('dialog', d=>d.dismiss());
+ await restore.click();
+ await expect(page.getByLabel('目的地',{exact:true})).toHaveValue('南京');
+ await page.route('**/api/sessions/*', route=>route.request().method()==='PUT'?route.fulfill({status:503,json:{error:'保存失败'}}):route.continue());
+ await page.getByRole('button',{name:'保存出行约束'}).click();
+ await expect(page.getByRole('alert')).toContainText('保存失败');
+ let writes=0;
+ page.on('request', r=>{if(r.method()==='PUT'||r.method()==='POST') writes++;});
+ page.once('dialog', d=>d.accept());
+ await restore.click();
+ await expect(page.getByLabel('出行名称',{exact:true})).toHaveValue('已保存杭州行');
+ await expect(page.getByLabel('目的地',{exact:true})).toHaveValue('杭州');
+ await expect(page.getByLabel('总预算（元）',{exact:true})).toHaveValue('1200');
+ await expect(page.getByLabel('出行消息')).toHaveValue('保留这条草稿');
+ await expect(restore).toBeDisabled();
+ expect(writes).toBe(0);
+});
