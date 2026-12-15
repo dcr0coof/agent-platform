@@ -232,6 +232,13 @@ async function save(): Promise<boolean> {
     return false;
   }
 }
+function restoreConstraints() {
+  if (!current.value || busy.value || locked.value || !dirty.value) return;
+  if (!window.confirm("放弃未保存的出行名称和约束修改，恢复本页最后保存或加载的版本？未发送消息会保留。")) return;
+  title.value = current.value.title;
+  form.value = { ...current.value.constraints };
+  notice.value = "已恢复本页保存的约束；未发送消息保留。";
+}
 async function saveForm() {
   if (busy.value) return;
   busy.value = true;
@@ -760,6 +767,7 @@ onBeforeUnmount(() => {
             ><button class="save-button" type="submit" :disabled="!dirty">
               {{ dirty ? "保存出行约束" : "约束已保存" }} <span>✓</span>
             </button>
+            <button type="button" :disabled="!dirty" @click="restoreConstraints">恢复已保存约束</button>
           </fieldset>
           <p v-if="notice" class="notice" role="status">{{ notice }}</p>
         </form>
