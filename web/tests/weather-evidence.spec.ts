@@ -51,3 +51,42 @@ test("weather evidence is paired per turn, escaped, restored and isolated", asyn
   await page.getByRole("button", { name: "开启一段出行" }).click();
   await expect(cards).toHaveCount(0);
 });
+
+test("forecast date coverage distinguishes gaps from range misses in history and export", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".trip-item")).toHaveCount(1);
+  const [trip] = await (await page.request.get("/api/sessions")).json();
+  const session = await (await page.request.get("/api/sessions/" + trip.id)).json();
+  const missing = "天气未知：请求日期未被本次预报覆盖，不能用其他日期的天气推断。";
+  const record = (day: string, result = missing) => [
+    "【3天天气预报】", "来源：QWeather", "Location ID：101210101",
+    "获取时间：2028-02-28T00:00:00Z", "预报更新时间：未提供，时间未知",
+    "可用预报日期：2028-02-28、2028-03-01", "目的地时区：Asia/Shanghai",
+    "获取时目的地日期：2028-02-28", "请求日期：" + day, result,
+  ].join("\n");
+  const records = [
+    record("2028-02-28", "  2028-02-28：晴，10~15°C，风向：东，风力：2级\n    预报降水量：未知"),
+    record("2028-02-29"), record("2028-03-02"),
+    record("2028-03-01"), record("2028-02-30"),
+    record("2028-02-29").replace("、2028-03-01", "、2028-02-28"),
+  ];
+  session.messages = [
+    { role: "user", content: "核对预报日期" },
+    { role: "assistant", content: "", tool_calls: records.map((_, i) =>
+      ({ id: "w" + i, type: "function", function: { name: "weather", arguments: "{}" } })) },
+    ...records.map((content, i) => ({ role: "tool", tool_call_id: "w" + i, content })),
+    { role: "assistant", content: "请查看依据。" },
+  ];
+  await page.route("**/api/sessions/" + trip.id, route => route.fulfill({ json: session }));
+  await page.reload();
+  await page.locator(".weather-evidence summary").click();
+  const unknown = "预报覆盖情况未知，请核对原始记录。";
+  const expected = ["2028-02-28 在本次预报中有记录。", "2028-02-29 天气未知，本次预报缺少这一天。",
+    "2028-03-02 天气未知，超出本次预报范围。", unknown, unknown, unknown];
+  await expect(page.locator(".forecast-coverage")).toHaveText(expected);
+  await expect(page.locator(".weather-evidence pre")).toHaveText(records);
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出出行记录" }).click();
+  const text = await readFile((await (await pending).path())!, "utf8");
+  for (const part of [...expected, ...records]) expect(text).toContain(part);
+});
