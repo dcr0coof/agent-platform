@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { savedBudgetShare, savedDailyBudget } from "./budget-share";
 import { savedTripDays } from "./trip-days";
+import { forecastCoverage } from "./forecast-coverage";
 import { tripRecord } from "./export-record";
 import { tripCalendar } from "./export-calendar";
 import GuideEvidence from "./GuideEvidence.vue";
@@ -559,7 +560,10 @@ onBeforeUnmount(() => {
                 <details v-if="message.weatherEvidence.length" class="weather-evidence">
                   <summary>天气依据 · {{ message.weatherEvidence.length }} 条工具结果</summary>
                   <p>本轮调用的原始记录，可能包含未知或错误信息；历史记录不代表当前天气。</p>
-                  <pre v-for="(evidence, i) in message.weatherEvidence" :key="i">{{ evidence }}</pre>
+                  <div v-for="(evidence, i) in message.weatherEvidence" :key="i">
+                    <strong class="forecast-coverage">{{ forecastCoverage(evidence) }}</strong>
+                    <pre>{{ evidence }}</pre>
+                  </div>
                 </details>
                 <details v-if="message.guideEvidence.length" class="weather-evidence guide-evidence">
                   <summary>攻略依据 · {{ message.guideEvidence.length }} 条工具结果</summary>

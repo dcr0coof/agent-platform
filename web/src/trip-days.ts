@@ -1,11 +1,13 @@
 import type { Constraints } from "./api";
 
+export function calendarDay(value: string | undefined): number {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return NaN;
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? date.getTime() : NaN;
+}
+
 export function tripDayCount(saved: Constraints | undefined): number | null {
-  const dates = [saved?.start_date, saved?.end_date].map(value => {
-    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return NaN;
-    const date = new Date(value + "T00:00:00Z");
-    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? date.getTime() : NaN;
-  });
+  const dates = [saved?.start_date, saved?.end_date].map(calendarDay);
   if (!dates.every(Number.isFinite) || dates[1] < dates[0])
     return null;
   return (dates[1] - dates[0]) / 86400000 + 1;

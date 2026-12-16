@@ -1,5 +1,6 @@
 import { savedBudgetShare, savedDailyBudget } from "./budget-share";
 import { savedTripDays } from "./trip-days";
+import { forecastCoverage } from "./forecast-coverage";
 import type { Session } from "./api";
 import { parseGuideEvidence, guideFilters, guideCoverage } from "./guide-evidence";
 
@@ -35,8 +36,11 @@ export function tripRecord(
   if (!messages.length) lines.push("暂无已完成对话。");
   for (const message of messages) {
     lines.push("", message.role === "user" ? "你：" : "行迹助手：", message.content);
-    for (const evidence of message.weatherEvidence)
+    for (const evidence of message.weatherEvidence) {
+      const coverage = forecastCoverage(evidence);
+      if (coverage) lines.push("", coverage);
       lines.push("", "天气工具原始依据（可能包含未知或错误信息）：", evidence);
+    }
     for (const evidence of message.guideEvidence) {
       const guide = parseGuideEvidence(evidence);
       lines.push("", "攻略依据摘要（静态资料，不代表回答已正确引用）：");
