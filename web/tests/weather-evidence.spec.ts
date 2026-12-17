@@ -64,11 +64,22 @@ test("forecast date coverage distinguishes gaps from range misses in history and
     "可用预报日期：2028-02-28、2028-03-01", "目的地时区：Asia/Shanghai",
     "获取时目的地日期：2028-02-28", "请求日期：" + day, result,
   ].join("\n");
+  const multi = (dates: string[], rows = dates) => [
+    ...record("").split("\n").slice(0, 5), "可用预报日期：" + dates.join("、"),
+    "目的地时区或当地日期：未知，无法判定活动日期有效性",
+    ...rows.map(date => "  " + date + "：晴，10~15°C，风向：东，风力：2级\n    预报降水量：未知"),
+  ].join("\n");
   const records = [
     record("2028-02-28", "  2028-02-28：晴，10~15°C，风向：东，风力：2级\n    预报降水量：未知"),
     record("2028-02-29"), record("2028-03-02"),
     record("2028-03-01"), record("2028-02-30"),
     record("2028-02-29").replace("、2028-03-01", "、2028-02-28"),
+    multi(["2028-02-28", "2028-03-01"]),
+    multi(["2028-02-28", "2028-02-29", "2028-03-01"]),
+    multi(["2028-12-31", "2029-01-03"]),
+    multi(["2028-02-29"]),
+    multi(["2028-02-28", "2028-03-01"], ["2028-02-28"]),
+    multi(["2028-02-28"], ["2028-02-29"]),
   ];
   session.messages = [
     { role: "user", content: "核对预报日期" },
@@ -82,7 +93,11 @@ test("forecast date coverage distinguishes gaps from range misses in history and
   await page.locator(".weather-evidence summary").click();
   const unknown = "预报覆盖情况未知，请核对原始记录。";
   const expected = ["2028-02-28 在本次预报中有记录。", "2028-02-29 天气未知，本次预报缺少这一天。",
-    "2028-03-02 天气未知，超出本次预报范围。", unknown, unknown, unknown];
+    "2028-03-02 天气未知，超出本次预报范围。", unknown, unknown, unknown,
+    "2028-02-28 至 2028-03-01 有 2 天预报记录，缺报日期：2028-02-29，天气未知。",
+    "2028-02-28 至 2028-03-01 有 3 天预报记录，日期连续。",
+    "2028-12-31 至 2029-01-03 有 2 天预报记录，缺报日期：2029-01-01 至 2029-01-02，天气未知。",
+    "本次预报仅有 2028-02-29 的记录。", unknown, unknown];
   await expect(page.locator(".forecast-coverage")).toHaveText(expected);
   await expect(page.locator(".weather-evidence pre")).toHaveText(records);
   const pending = page.waitForEvent("download");
