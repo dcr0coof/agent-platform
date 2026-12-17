@@ -8,6 +8,7 @@ import { tripCalendar } from "./export-calendar";
 import GuideEvidence from "./GuideEvidence.vue";
 import AnswerText from "./AnswerText.vue";
 import TripLandscape from "./TripLandscape.vue";
+import WeatherPanel from "./WeatherPanel.vue";
 import {
   api,
   blankConstraints,
@@ -47,7 +48,7 @@ const run = ref<Run | null>(null);
 const events = ref<RunEvent[]>([]);
 const connected = ref(true);
 const sideOpen = ref(false);
-const rightTab = ref<"constraints" | "activity">("constraints");
+const rightTab = ref<"constraints" | "activity" | "weather">("constraints");
 const feed = ref<HTMLElement | null>(null);
 let stream: EventSource | null = null;
 let selection = 0;
@@ -680,6 +681,8 @@ onBeforeUnmount(() => {
         >
           执行过程 <span v-if="events.length">{{ events.length }}</span>
         </button>
+        <button role="tab" :class="{ active: rightTab === 'weather' }"
+          :aria-selected="rightTab === 'weather'" @click="rightTab = 'weather'">天气预测</button>
       </div>
       <section v-if="rightTab === 'constraints'" class="constraints-panel">
         <div class="panel-heading">
@@ -788,6 +791,9 @@ onBeforeUnmount(() => {
           <p>你始终掌握决定权。<br />聊天中的新偏好，请确认后同步到这里。</p>
         </div>
       </section>
+      <WeatherPanel v-else-if="rightTab === 'weather'" :key="JSON.stringify([current.id,destination])"
+        :destination="destination" :demo="demo" :changed="destination !== form.destination.trim()"
+        @edit="rightTab = 'constraints'" />
       <section v-else class="activity-panel">
         <div class="panel-heading">
           <h2>每一步，都有记录</h2>
