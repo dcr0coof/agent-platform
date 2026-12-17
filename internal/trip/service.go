@@ -33,6 +33,9 @@ type recordingMemory struct {
 func (m *recordingMemory) Add(msg llm.Message) { m.Memory.Add(msg); m.added = append(m.added, msg) }
 
 func (r AgentRunner) Execute(ctx context.Context, ss Session, input string, emit func(string, string) error) ([]llm.Message, error) {
+	if err := ss.Constraints.Validate(); err != nil {
+		return nil, err
+	}
 	base := memory.NewBuffer(r.MaxMessages)
 	for _, msg := range ss.Messages {
 		base.Add(msg)
@@ -62,13 +65,38 @@ func (r AgentRunner) Execute(ctx context.Context, ss Session, input string, emit
 	if len(loaded) < len(ss.Messages) {
 		prompt += fmt.Sprintf("\n运行时历史边界：本次载入 %d/%d 条历史消息、%d/%d 个完整回合。未载入的较早历史仍保存在应用中，但你在本次请求中无法访问。不要声称记得、读取或恢复这些内容。若回答依赖当前上下文缺少的既往信息，请明确说明并请用户补充，不猜测旧偏好、约定或行程。以上表单确认约束仍有效；不要把未载入历史当成用户撤销约束。", len(loaded), len(ss.Messages), countTurns(loaded), countTurns(ss.Messages))
 	}
-	a := agent.New("trip", r.Client, mem, r.Tools, r.MaxIterations)
+	registry, lookups, policy := planTools(r.Tools, input, ss.Constraints)
+	checkCosts := ss.Constraints.Budget > 0 && mentions(input, "预算", "花费", "费用", "多少钱", "开销", "规划", "行程", "方案")
+	if checkCosts && ss.Constraints.BudgetScope != "" && ss.Constraints.Travelers > 0 {
+		prompt += costPrompt
+	}
+	a := agent.New("trip", r.Client, mem, registry, r.MaxIterations)
 	a.SetSystemPrompt(prompt)
 	if err := emit("context.ready", contextDetail); err != nil {
 		return nil, err
 	}
-	_, err = a.RunObserved(ctx, input, emit)
-	return mem.added, err
+	if err := emit("plan.policy", policy); err != nil {
+		return nil, err
+	}
+	answer, err := a.RunObserved(ctx, input, emit)
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range lookups {
+		if l.hits > 0 {
+			if err := emit("tool.reused", fmt.Sprintf("%s 同参数结果复用 %d 次", l.Name(), l.hits)); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if checkCosts || strings.Contains(answer, costMark) {
+		reply, note := reviewCosts(answer, ss.Constraints)
+		if err := emit("plan.checked", note); err != nil {
+			return nil, err
+		}
+		mem.added[len(mem.added)-1].Content = reply
+	}
+	return mem.added, nil
 }
 
 // DemoRunner is explicitly a deterministic local demonstration, not a model or
