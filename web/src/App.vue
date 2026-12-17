@@ -9,6 +9,7 @@ import GuideEvidence from "./GuideEvidence.vue";
 import AnswerText from "./AnswerText.vue";
 import TripLandscape from "./TripLandscape.vue";
 import WeatherPanel from "./WeatherPanel.vue";
+import PreferenceMemory from "./PreferenceMemory.vue";
 import {
   api,
   blankConstraints,
@@ -779,7 +780,9 @@ onBeforeUnmount(() => {
                 rows="3"
                 placeholder="例如：不自驾、少走路、喜欢自然景观…"
               ></textarea></label
-            ><button class="save-button" type="submit" :disabled="!dirty">
+            >
+            <PreferenceMemory v-model="form.preferences" />
+            <button class="save-button" type="submit" :disabled="!dirty">
               {{ dirty ? "保存出行约束" : "约束已保存" }} <span>✓</span>
             </button>
             <button type="button" :disabled="!dirty" @click="restoreConstraints">恢复已保存约束</button>

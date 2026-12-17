@@ -33,6 +33,8 @@ type HTTP struct {
 func (h *HTTP) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/bootstrap", h.bootstrap)
+	mux.HandleFunc("GET /api/preferences", h.getPreferences)
+	mux.HandleFunc("PUT /api/preferences", h.putPreferences)
 	mux.HandleFunc("GET /api/sessions", h.sessions)
 	mux.HandleFunc("POST /api/sessions", h.create)
 	mux.HandleFunc("GET /api/sessions/{id}", h.session)

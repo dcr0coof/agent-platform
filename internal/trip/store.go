@@ -35,6 +35,8 @@ func OpenStore(path string) (*Store, error) {
  id TEXT PRIMARY KEY,owner TEXT NOT NULL,title TEXT NOT NULL,constraints_json TEXT NOT NULL,
  messages_json TEXT NOT NULL,revision INTEGER NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS sessions_owner ON sessions(owner,updated_at);
+ CREATE TABLE IF NOT EXISTS travel_preferences (
+ owner TEXT PRIMARY KEY, preferences TEXT NOT NULL, version TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS runs (
  id TEXT PRIMARY KEY,session_id TEXT NOT NULL REFERENCES sessions(id),request_id TEXT NOT NULL,
  input TEXT NOT NULL,status TEXT NOT NULL,error TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,
