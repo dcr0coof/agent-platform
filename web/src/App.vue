@@ -6,6 +6,8 @@ import { forecastCoverage } from "./forecast-coverage";
 import { tripRecord } from "./export-record";
 import { tripCalendar } from "./export-calendar";
 import GuideEvidence from "./GuideEvidence.vue";
+import AnswerText from "./AnswerText.vue";
+import TripLandscape from "./TripLandscape.vue";
 import {
   api,
   blankConstraints,
@@ -30,6 +32,7 @@ const filteredSessions = computed(() => {
     s.constraints.destination.toLocaleLowerCase().includes(query));
 });
 const current = ref<Session | null>(null);
+const destination = computed(() => current.value?.constraints.destination.trim() || "");
 const form = ref<Constraints>(blankConstraints());
 const title = ref("新的出行");
 const input = ref("");
@@ -499,11 +502,14 @@ onBeforeUnmount(() => {
         正在打开你的出行工作台…
       </div>
       <template v-if="current">
+        <TripLandscape v-if="destination" :destination="destination" />
         <section class="trip-header">
+          <TripLandscape v-if="destination" :destination="destination" />
           <div>
             <span class="eyebrow">FIELD NOTES / 出行手记</span>
             <h1>{{ current.title }}</h1>
-            <p>从你的约束开始，让每一步都更从容。</p>
+            <p v-if="destination" class="scenic-label">目的地 · {{ destination }}</p>
+            <p v-else>从你的约束开始，让每一步都更从容。</p>
           </div>
           <div class="trip-actions">
           <button class="export-record" :disabled="busy || locked" @click="exportRecord" title="下载已保存约束、已完成对话与天气依据；不含草稿">导出出行记录</button>
@@ -528,11 +534,12 @@ onBeforeUnmount(() => {
         <div class="conversation" ref="feed">
           <section v-if="!messages.length && !run" class="welcome">
             <figure class="welcome-art">
-              <img class="atlas-art" src="/art/travel-atlas.svg" alt="" width="640" height="240" />
+              <TripLandscape v-if="destination" :destination="destination" />
+              <img v-else class="atlas-art" src="/art/travel-atlas.svg" alt="" width="640" height="240" />
               <figcaption><span>沿着好奇心，向前一点。</span><span>想象的风景 · 非真实路线</span></figcaption>
             </figure>
             <span class="eyebrow">LET'S MAKE A PLAN</span>
-            <h2>这次，想去哪里？</h2>
+            <h2>{{ destination ? "一起规划这次出行" : "这次，想去哪里？" }}</h2>
             <div class="weather-motif"><img src="/art/weather.svg" alt="" width="42" height="42" /><span>天气随行，计划留白</span></div>
             <p>
               先告诉我你的想法，再一起确认日期、预算和偏好。<br />已经确定的条件，可以直接填在右侧。
@@ -556,7 +563,8 @@ onBeforeUnmount(() => {
                 <div class="message-label">
                   {{ message.role === "user" ? "你" : "行迹助手" }}
                 </div>
-                <p>{{ message.content }}</p>
+                <AnswerText v-if="message.role === 'assistant'" :text="message.content" />
+                <p v-else>{{ message.content }}</p>
                 <details v-if="message.weatherEvidence.length" class="weather-evidence">
                   <summary>天气依据 · {{ message.weatherEvidence.length }} 条工具结果</summary>
                   <p>本轮调用的原始记录，可能包含未知或错误信息；历史记录不代表当前天气。</p>
