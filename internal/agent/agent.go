@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -127,17 +126,8 @@ func (a *Agent) RunObserved(ctx context.Context, userMessage string, observe fun
 				if err := ctx.Err(); err != nil {
 					return "", err
 				}
-				if err := emit("tool.started", tc.Function.Name); err != nil {
-					return "", err
-				}
-				toolResult, err := executeTool(ctx, a.tools, tc)
-				if ctx.Err() != nil {
-					return "", ctx.Err()
-				}
+				toolResult, err := dispatchTool(ctx, a.tools, tc, emit)
 				if err != nil {
-					toolResult = fmt.Sprintf("工具执行失败: %v", err)
-				}
-				if err := emit("tool.completed", tc.Function.Name); err != nil {
 					return "", err
 				}
 				messages = append(messages, llm.Message{
@@ -178,27 +168,37 @@ func buildToolDefs(reg *tool.Registry) []llm.ToolDef {
 	return defs
 }
 
-// executeTool 执行一个工具调用
-func executeTool(ctx context.Context, reg *tool.Registry, tc llm.ToolCall) (result string, err error) {
-	defer func() {
-		if recover() != nil {
-			result, err = "", fmt.Errorf("工具 %s 执行异常", tc.Function.Name)
-		}
-	}()
+// Validation errors are paired tool results, while observer errors and
+// cancellation abort the entire turn before it can enter memory.
+func dispatchTool(ctx context.Context, reg *tool.Registry, tc llm.ToolCall, emit func(string, string) error) (string, error) {
 	t, err := reg.Get(tc.Function.Name)
 	if err != nil {
+		const reason = "本轮未开放该工具，请按可用工具列表调整请求"
+		return "工具执行失败: " + reason, emit("tool.rejected", reason)
+	}
+	params, err := toolArguments(tc.Function.Arguments, t.Parameters())
+	if err != nil {
+		reason := fmt.Sprintf("%s 参数被拒绝，%v", t.Name(), err)
+		return "工具执行失败: " + reason, emit("tool.rejected", reason)
+	}
+	if err := emit("tool.started", t.Name()); err != nil {
 		return "", err
 	}
-
-	params := make(map[string]interface{})
-	if tc.Function.Arguments != "" {
-		if err := json.Unmarshal([]byte(tc.Function.Arguments), &params); err != nil {
-			return "", fmt.Errorf("参数解析失败: %w", err)
-		}
-		if params == nil {
-			return "", fmt.Errorf("工具参数必须是 JSON 对象")
-		}
+	result, err := executeTool(ctx, t, params)
+	if ctx.Err() != nil {
+		return "", ctx.Err()
 	}
+	if err != nil {
+		result = fmt.Sprintf("工具执行失败: %v", err)
+	}
+	return result, emit("tool.completed", t.Name())
+}
 
+func executeTool(ctx context.Context, t tool.Tool, params map[string]any) (result string, err error) {
+	defer func() {
+		if recover() != nil {
+			result, err = "", fmt.Errorf("工具 %s 执行异常", t.Name())
+		}
+	}()
 	return t.Execute(ctx, params)
 }

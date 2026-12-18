@@ -19,7 +19,8 @@ func (c *Calculator) Description() string {
 }
 func (c *Calculator) Parameters() map[string]interface{} {
 	return map[string]interface{}{
-		"type": "object",
+		"type":                 "object",
+		"additionalProperties": false,
 		"properties": map[string]interface{}{
 			"expression": map[string]interface{}{
 				"type":        "string",

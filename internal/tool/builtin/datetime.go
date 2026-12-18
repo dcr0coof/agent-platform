@@ -13,8 +13,9 @@ func (d *DateTime) Name() string        { return "datetime" }
 func (d *DateTime) Description() string { return "获取当前日期和时间" }
 func (d *DateTime) Parameters() map[string]interface{} {
 	return map[string]interface{}{
-		"type":       "object",
-		"properties": map[string]interface{}{},
+		"type":                 "object",
+		"additionalProperties": false,
+		"properties":           map[string]interface{}{},
 	}
 }
 

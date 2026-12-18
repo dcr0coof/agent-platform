@@ -48,7 +48,8 @@ func (w *Weather) Description() string {
 
 func (w *Weather) Parameters() map[string]interface{} {
 	return map[string]interface{}{
-		"type": "object",
+		"type":                 "object",
+		"additionalProperties": false,
 		"properties": map[string]interface{}{
 			"city": map[string]interface{}{
 				"type":        "string",
