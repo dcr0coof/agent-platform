@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,6 +14,44 @@ import (
 	"github.com/dcr0coof/agent-platform/internal/tool"
 	"github.com/dcr0coof/agent-platform/internal/tool/builtin"
 )
+
+func TestWeatherTypoNeverQueriesCurrentConditions(t *testing.T) {
+	var requests atomic.Int32
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		http.Error(w, "unexpected provider request", http.StatusBadRequest)
+	}))
+	defer provider.Close()
+	reg := tool.NewRegistry()
+	reg.Register(builtin.NewWeather("test-key", provider.URL))
+	model := modelFunc(func(_ context.Context, messages []llm.Message, _ []llm.ToolDef) (*llm.Response, error) {
+		if messages[len(messages)-1].Role == llm.RoleTool {
+			return &llm.Response{Content: "未获得日期预报。"}, nil
+		}
+		tc := llm.ToolCall{ID: "typo", Type: "function"}
+		tc.Function.Name = "weather"
+		tc.Function.Arguments = `{"city":"杭州","Date":"2027-01-02"}`
+		return &llm.Response{ToolCalls: []llm.ToolCall{tc}}, nil
+	})
+	h := setup(t, AgentRunner{Client: model, Tools: reg, MaxMessages: 20, MaxIterations: 2})
+	ss := h.newSession()
+	var run Run
+	h.request("POST", "/api/sessions/"+ss.ID+"/runs", startBody("杭州 1 月 2 日天气", "typo-weather", 1), 202, &run)
+	run = h.wait(run.ID)
+	if run.Status != "completed" || requests.Load() != 0 {
+		t.Fatalf("status %s, provider requests %d", run.Status, requests.Load())
+	}
+	var steps []string
+	for _, event := range run.Events {
+		if strings.HasPrefix(event.Type, "tool.") {
+			steps = append(steps, event.Type)
+		}
+	}
+	h.request("GET", "/api/sessions/"+ss.ID, nil, 200, &ss)
+	if strings.Join(steps, ",") != "tool.rejected" || len(ss.Messages) != 4 || ss.Messages[2].ToolCallID != "typo" || !strings.Contains(ss.Messages[2].Content, "未声明") {
+		t.Fatalf("lost rejection or paired result: %v %+v", steps, ss.Messages)
+	}
+}
 
 func TestTripWeatherDateIsPreservedThroughToolTurn(t *testing.T) {
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
