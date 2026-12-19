@@ -51,7 +51,7 @@ func TestInvalidConfig(t *testing.T) {
 		"{}\n---\n{}", "llm: [", "llm:\n  base_url: https://user:password@example.com",
 	} {
 		t.Run(input, func(t *testing.T) {
-			for _, key := range []string{"AGENT_LLM_BASE_URL", "AGENT_LLM_MODEL", "AGENT_WEATHER_API_KEY", "AGENT_WEATHER_BASE_URL"} {
+			for _, key := range []string{"AGENT_LLM_BASE_URL", "AGENT_LLM_MODEL", "AGENT_WEATHER_API_KEY", "AGENT_WEATHER_BASE_URL", "AGENT_WEATHER_DEVELOPER_ID", "AGENT_WEATHER_PROJECT_ID", "AGENT_WEATHER_KEY_ID", "AGENT_WEATHER_PRIVATE_KEY_FILE"} {
 				t.Setenv(key, "")
 			}
 			path := filepath.Join(t.TempDir(), "config.yaml")
@@ -66,6 +66,10 @@ func TestInvalidConfig(t *testing.T) {
 }
 
 func TestPartialConfigAndWeatherEnvironment(t *testing.T) {
+	t.Setenv("AGENT_WEATHER_DEVELOPER_ID", "")
+	t.Setenv("AGENT_WEATHER_PROJECT_ID", "")
+	t.Setenv("AGENT_WEATHER_KEY_ID", "")
+	t.Setenv("AGENT_WEATHER_PRIVATE_KEY_FILE", "")
 	t.Setenv("AGENT_WEATHER_API_KEY", "test")
 	t.Setenv("AGENT_WEATHER_BASE_URL", "https://example.qweatherapi.com/")
 	path := filepath.Join(t.TempDir(), "config.yaml")

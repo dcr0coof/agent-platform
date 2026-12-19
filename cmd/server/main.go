@@ -70,8 +70,12 @@ func run() error {
 			}
 			reg.Register(guide)
 		}
-		if cfg.Weather.APIKey != "" {
-			reg.Register(builtin.NewWeather(cfg.Weather.APIKey, cfg.Weather.BaseURL))
+		weather, err := builtin.NewConfiguredWeather(cfg.Weather)
+		if err != nil {
+			return err
+		}
+		if weather != nil {
+			reg.Register(weather)
 		}
 		runner = trip.AgentRunner{Client: llm.NewOpenAI(cfg.LLM.APIKey, cfg.LLM.BaseURL, cfg.LLM.Model, cfg.LLM.MaxTokens, cfg.LLM.Temperature), Tools: reg, MaxMessages: cfg.Memory.MaxMessages, MaxIterations: cfg.Agent.MaxIterations}
 	}

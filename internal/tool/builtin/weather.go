@@ -18,6 +18,7 @@ import (
 // Weather 和风天气查询工具
 type Weather struct {
 	apiKey  string
+	jwt     *weatherSigner
 	baseURL string
 	client  *http.Client
 }
@@ -347,11 +348,25 @@ func (w *Weather) doGet(ctx context.Context, url string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("X-QW-Api-Key", w.apiKey)
+	if w.jwt != nil {
+		token, err := w.jwt.sign(time.Now())
+		if err != nil {
+			return nil, fmt.Errorf("和风天气 JWT 签发失败")
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+	} else {
+		req.Header.Set("X-QW-Api-Key", w.apiKey)
+	}
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := w.client.Do(req)
 	if err != nil {
+		if w.jwt != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, fmt.Errorf("和风天气请求失败，请检查网络、超时和 API Host")
+		}
 		return nil, fmt.Errorf("请求失败: %w", err)
 	}
 	defer resp.Body.Close()

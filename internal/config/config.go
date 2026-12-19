@@ -36,8 +36,12 @@ type MemoryConfig struct {
 
 // WeatherConfig 天气 API 配置
 type WeatherConfig struct {
-	APIKey  string `yaml:"api_key"`
-	BaseURL string `yaml:"base_url"`
+	APIKey         string `yaml:"api_key"`
+	BaseURL        string `yaml:"base_url"`
+	DeveloperID    string `yaml:"developer_id"`
+	ProjectID      string `yaml:"project_id"`
+	KeyID          string `yaml:"key_id"`
+	PrivateKeyFile string `yaml:"private_key_file"`
 }
 
 // Config 顶层配置
@@ -111,6 +115,18 @@ func applyEnvOverrides(cfg *Config) {
 	if v := os.Getenv("AGENT_LLM_MODEL"); v != "" {
 		cfg.LLM.Model = v
 	}
+	if v := os.Getenv("AGENT_WEATHER_DEVELOPER_ID"); v != "" {
+		cfg.Weather.DeveloperID = v
+	}
+	if v := os.Getenv("AGENT_WEATHER_PROJECT_ID"); v != "" {
+		cfg.Weather.ProjectID = v
+	}
+	if v := os.Getenv("AGENT_WEATHER_KEY_ID"); v != "" {
+		cfg.Weather.KeyID = v
+	}
+	if v := os.Getenv("AGENT_WEATHER_PRIVATE_KEY_FILE"); v != "" {
+		cfg.Weather.PrivateKeyFile = v
+	}
 	if v := os.Getenv("AGENT_WEATHER_API_KEY"); v != "" {
 		cfg.Weather.APIKey = v
 	}
@@ -147,12 +163,33 @@ func (cfg *Config) Validate() error {
 	if cfg.Memory.EnableSummary {
 		return fmt.Errorf("摘要记忆尚未实现，请设置 memory.enable_summary: false")
 	}
-	if cfg.Weather.BaseURL != "" {
-		if err := validateURL(cfg.Weather.BaseURL); err != nil {
+	return cfg.Weather.Validate()
+}
+
+func (w WeatherConfig) Validate() error {
+	if w.DeveloperID != "" || w.ProjectID != "" || w.KeyID != "" || w.PrivateKeyFile != "" {
+		if w.APIKey != "" {
+			return fmt.Errorf("和风天气 JWT 与 API Key 不可同时配置")
+		}
+		if strings.TrimSpace(w.DeveloperID) == "" || strings.TrimSpace(w.ProjectID) == "" || strings.TrimSpace(w.KeyID) == "" || strings.TrimSpace(w.PrivateKeyFile) == "" {
+			return fmt.Errorf("和风天气 JWT 需要 developer_id、project_id、key_id 和 private_key_file 四项")
+		}
+		if w.DeveloperID != strings.TrimSpace(w.DeveloperID) || w.ProjectID != strings.TrimSpace(w.ProjectID) || w.KeyID != strings.TrimSpace(w.KeyID) {
+			return fmt.Errorf("和风天气 JWT 开发者、项目和凭据 ID 首尾不能含有空白")
+		}
+		u, err := url.Parse(w.BaseURL)
+		if err != nil || u.Scheme != "https" || !strings.HasSuffix(strings.ToLower(u.Host), ".qweatherapi.com") ||
+			u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || strings.Contains(w.BaseURL, "#") {
+			return fmt.Errorf("和风天气 JWT 需要专属 HTTPS API Host，例如 https://your-host.qweatherapi.com，请勿附带路径")
+		}
+		return nil
+	}
+	if w.BaseURL != "" {
+		if err := validateURL(w.BaseURL); err != nil {
 			return fmt.Errorf("weather.base_url: %w", err)
 		}
 	}
-	if cfg.Weather.APIKey != "" && cfg.Weather.BaseURL == "" {
+	if w.APIKey != "" && w.BaseURL == "" {
 		return fmt.Errorf("配置天气密钥时必须同时设置 AGENT_WEATHER_BASE_URL 或 weather.base_url（专属 API Host 的 HTTPS URL）")
 	}
 	return nil
