@@ -63,9 +63,12 @@ func run() error {
 		reg.Register(guide)
 	}
 
-	// 天气工具：从配置加载 API Key
-	if cfg.Weather.APIKey != "" {
-		reg.Register(builtin.NewWeather(cfg.Weather.APIKey, cfg.Weather.BaseURL))
+	weather, err := builtin.NewConfiguredWeather(cfg.Weather)
+	if err != nil {
+		return err
+	}
+	if weather != nil {
+		reg.Register(weather)
 	}
 
 	mem := memory.NewBuffer(cfg.Memory.MaxMessages)

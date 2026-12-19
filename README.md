@@ -64,24 +64,45 @@ go build -o bin/agent ./cmd/agent
 | `memory.max_messages` | — | `20`，按完整用户回合裁剪的消息数目标 |
 | `memory.enable_summary` | — | `false`；摘要未实现，设为 `true` 明确报错 |
 | `memory.summary_trigger` | — | `30`，保留的旧字段，当前不生效 |
-| `weather.api_key` | `AGENT_WEATHER_API_KEY` | 可选，设置后启用天气工具 |
+| `weather.developer_id` | `AGENT_WEATHER_DEVELOPER_ID` | JWT 开发者 ID（iss） |
+| `weather.project_id` | `AGENT_WEATHER_PROJECT_ID` | JWT 项目 ID（sub） |
+| `weather.key_id` | `AGENT_WEATHER_KEY_ID` | JWT 凭据 ID（kid） |
+| `weather.private_key_file` | `AGENT_WEATHER_PRIVATE_KEY_FILE` | 本机 Ed25519 私钥文件路径 |
+| `weather.api_key` | `AGENT_WEATHER_API_KEY` | 旧方式，与 JWT 互斥 |
 | `weather.base_url` | `AGENT_WEATHER_BASE_URL` | 启用天气时必填，专属 API Host 的完整 HTTPS URL |
 
 切换模型时，`base_url`、`model` 和密钥需匹配该服务；各服务对模型参数和工具调用的支持可能不同。
 
-### 启用天气
+### 启用和风天气（推荐 JWT）
+
+命令行和非演示 Web 后端共用天气工具。侧栏 Open-Meteo 地图独立运行，不能用它验证和风认证。
+
+**1. 本地生成 Ed25519 密钥。** 已有密钥对可跳过。以下 Windows PowerShell 命令在仓库根目录执行，无需 OpenSSL。请使用仓库外、用户独享的绝对路径。Windows 文件权限从父目录继承。工具拒绝覆盖已有目录。
 
 ```powershell
-$env:AGENT_WEATHER_API_KEY = "your-qweather-key"
-$env:AGENT_WEATHER_BASE_URL = "https://your-host.qweatherapi.com"
-go run ./cmd/agent
+$keyDir = Join-Path $env:LOCALAPPDATA "TripAgent-QWeather"
+go run ./cmd/qweather keygen "$keyDir"
+if ($LASTEXITCODE -eq 0) { Get-Content -LiteralPath "$keyDir\ed25519-public.pem" -Raw | Set-Clipboard }
 ```
 
-API Host 从和风天气控制台获取。官方说明旧共享域名从 2026 年起逐步停用，因此本项目使用专属域名配置。凭证放在 `X-QW-Api-Key` 请求头中。参考：[API Host](https://dev.qweather.com/en/docs/configuration/api-host/)、[请求配置](https://dev.qweather.com/en/docs/configuration/api-config/)。
+**2. 上传公钥。** 到[和风控制台](https://console.qweather.com/)的项目管理中选择或创建项目，添加凭据，选择「JSON Web Token」，粘贴上一步复制的完整公钥并保存。仅上传 ed25519-public.pem，包含首尾两行。私钥为未加密的 PKCS#8 PEM，不要粘贴、上传或提交。参见[身份认证](https://dev.qweather.com/docs/configuration/authentication/#generate-ed25519-key)。
 
-天气支持城市名或 Location ID，以及 `now`（实况）和 `forecast`（3 天预报）。沿用城市版接口：`/geo/v2/city/lookup`、`/v7/weather/now`、`/v7/weather/3d`。同名城市选择服务返回的第一项，可提供更具体的城市名或 ID。
+**3. 配置并检查。** 开发者 ID 和[专属 API Host](https://dev.qweather.com/docs/configuration/api-host/)在控制台设置中。项目 ID 和凭据 ID 在项目管理中。Host 须带 https://，不含接口路径。若曾使用 API Key，请先清空旧的环境变量及 YAML 密钥字段。
 
-工具新增可选 `date: "YYYY-MM-DD"`：指定日期时默认查询预报，只返回该日期的数据，未覆盖则明确未知。预报附带来源、Location ID、获取时间、Provider 更新时间和实际可用日期。调用与边界见 [按日期查询天气](docs/weather-date-coverage.md)。天气证据卡和活动备选尚未实现；现有 v7 预报接口的官方弃用提示与迁移依赖也记录在该文档中。
+```powershell
+$env:AGENT_WEATHER_DEVELOPER_ID = Read-Host "开发者 ID (iss)"
+$env:AGENT_WEATHER_PROJECT_ID = Read-Host "项目 ID (sub)"
+$env:AGENT_WEATHER_KEY_ID = Read-Host "JWT 凭据 ID (kid)"
+$env:AGENT_WEATHER_BASE_URL = Read-Host "API Host (含 https://)"
+$env:AGENT_WEATHER_PRIVATE_KEY_FILE = Join-Path $keyDir "ed25519-private.pem"
+go run ./cmd/qweather check
+```
+
+check 仅读环境变量，无需模型密钥。它会请求杭州地点及三天预报，使用账号配额。成功后从同一窗口启动或重启正常模式的 CLI 或 Web 服务，另按前文配置模型。上述环境变量只影响当前窗口及其后续子进程。
+
+每次请求用 EdDSA 签发 JWT，iat 回拨 30 秒，exp 为当前时间后 5 分钟。令牌通过 `Authorization: Bearer` 请求头发送，不写盘，不跟随重定向。失败时检查时钟、三个 ID、公私钥配对、Host 与订阅权限。更换私钥后重启。仅配置旧 API Key 时仍使用旧请求头，JWT 失败不会降级。
+
+当前地点、实况、预报接口为 `/geo/v2/city/lookup`、`/v7/weather/now` 和 `/v7/weather/3d`。同名城市需选择地点 ID，指定日期未覆盖时返回未知。和风已提示[城市版 v7 日预报](https://dev.qweather.com/docs/api/weather/weather-daily-forecast-webapi-v7/)即将弃用，本次只更新认证方式。详见[按日期查询天气](docs/weather-date-coverage.md)。
 
 ## 运行行为
 
