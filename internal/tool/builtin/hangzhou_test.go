@@ -90,7 +90,7 @@ func TestHangzhouEvidence(t *testing.T) {
     {"fxDate":"2027-03-08","tempMin":"6","tempMax":"10","textDay":"小雨","precip":"8"}]}`)
 		}))
 		defer s.Close()
-		result, err := NewWeather("fixture", s.URL).forecast(context.Background(), weatherLocation{ID: "101210101", Timezone: "Asia/Shanghai"}, day)
+		result, err := NewWeather("fixture", s.URL).forecast(context.Background(), weatherLocation{ID: "101210101", Timezone: "Asia/Shanghai"}, "杭州", day)
 		if err != nil {
 			t.Fatal(err)
 		}
