@@ -66,6 +66,10 @@ func (r AgentRunner) Execute(ctx context.Context, ss Session, input string, emit
 		prompt += fmt.Sprintf("\n运行时历史边界：本次载入 %d/%d 条历史消息、%d/%d 个完整回合。未载入的较早历史仍保存在应用中，但你在本次请求中无法访问。不要声称记得、读取或恢复这些内容。若回答依赖当前上下文缺少的既往信息，请明确说明并请用户补充，不猜测旧偏好、约定或行程。以上表单确认约束仍有效；不要把未载入历史当成用户撤销约束。", len(loaded), len(ss.Messages), countTurns(loaded), countTurns(ss.Messages))
 	}
 	registry, lookups, policy := planTools(r.Tools, input, ss.Constraints)
+	forecast := trackForecast(lookups, ss.Constraints)
+	if forecast != nil {
+		prompt += "\n核对行程天气时用 forecast。只依据本轮目的地逐日明细，实况、历史记录和其他日期不能填补缺报。缺少依据时明确说明天气未知，提供条件式备选。"
+	}
 	checkCosts := ss.Constraints.Budget > 0 && mentions(input, "预算", "花费", "费用", "多少钱", "开销", "规划", "行程", "方案")
 	if checkCosts && ss.Constraints.BudgetScope != "" && ss.Constraints.Travelers > 0 {
 		prompt += costPrompt
@@ -95,6 +99,12 @@ func (r AgentRunner) Execute(ctx context.Context, ss Session, input string, emit
 			return nil, err
 		}
 		mem.added[len(mem.added)-1].Content = reply
+	}
+	if note := forecast.summary(); note != "" {
+		if err := emit("plan.checked", note); err != nil {
+			return nil, err
+		}
+		mem.added[len(mem.added)-1].Content += "\n\n> **行程天气核对**　" + note
 	}
 	return mem.added, nil
 }

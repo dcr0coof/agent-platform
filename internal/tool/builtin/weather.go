@@ -17,10 +17,18 @@ import (
 
 // Weather 和风天气查询工具
 type Weather struct {
-	apiKey  string
-	jwt     *weatherSigner
-	baseURL string
-	client  *http.Client
+	apiKey          string
+	jwt             *weatherSigner
+	baseURL         string
+	client          *http.Client
+	observeForecast func(city, locationID string, dates []string)
+}
+
+// WithForecastObserver returns a per-run copy. Only report validated dates
+// whose detail rows were sent to the model, never the provider's full index.
+func (w Weather) WithForecastObserver(observe func(city, locationID string, dates []string)) *Weather {
+	w.observeForecast = observe
+	return &w
 }
 
 type weatherLocation struct {
@@ -113,7 +121,7 @@ func (w *Weather) Execute(ctx context.Context, params map[string]interface{}) (s
 	// 2. 查询天气
 	switch queryType {
 	case "forecast":
-		return w.forecast(ctx, location, date)
+		return w.forecast(ctx, location, city, date)
 	default:
 		return w.now(ctx, location.ID)
 	}
@@ -266,7 +274,7 @@ func providerTimeLabel(value string, fetchedAt time.Time) (string, time.Time) {
 }
 
 // forecast 3天预报
-func (w *Weather) forecast(ctx context.Context, location weatherLocation, date string) (string, error) {
+func (w *Weather) forecast(ctx context.Context, location weatherLocation, city, date string) (string, error) {
 	u := w.endpoint("/v7/weather/3d", location.ID)
 
 	data, err := w.doGet(ctx, u)
@@ -327,17 +335,20 @@ func (w *Weather) forecast(ctx context.Context, location weatherLocation, date s
 	if date != "" {
 		fmt.Fprintf(&output, "请求日期：%s\n", date)
 	}
-	matched := false
+	var included []string
 	for _, d := range result.Daily {
 		if date != "" && date != d.FxDate {
 			continue
 		}
-		matched = true
+		included = append(included, d.FxDate)
 		fmt.Fprintf(&output, "  %s：%s，%s~%s°C，风向：%s，风力：%s\n",
 			d.FxDate, d.TextDay, d.TempMin, d.TempMax, observationValue(d.WindDirDay, ""), observationValue(d.WindScaleDay, "级"))
 		fmt.Fprintf(&output, "    %s\n", precipitationAlternative(d.Precip, result.UpdateTime, fetchedAt, d.FxDate, localDate))
 	}
-	if !matched {
+	if w.observeForecast != nil {
+		w.observeForecast(city, location.ID, included)
+	}
+	if len(included) == 0 {
 		output.WriteString("天气未知：请求日期未被本次预报覆盖，不能用其他日期的天气推断。\n")
 	}
 	return output.String(), nil
